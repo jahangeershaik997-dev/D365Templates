@@ -48,6 +48,7 @@
 
 [CmdletBinding()]
 param(
+    [string] $ConfigFile,
     [string] $SolutionName,
     [string] $PublisherName,
     [string] $PublisherPrefix,
@@ -62,6 +63,50 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 Add-Type -Assembly System.IO.Compression          | Out-Null   # ZipArchive / ZipArchiveMode
 Add-Type -Assembly System.IO.Compression.FileSystem | Out-Null   # ZipFile
+
+# ============================================================================
+#  LOAD JSON CONFIG  (when -ConfigFile is supplied)
+# ============================================================================
+if ($ConfigFile) {
+    if (-not (Test-Path -LiteralPath $ConfigFile)) {
+        throw "Config file not found: $ConfigFile"
+    }
+    $cfg = Get-Content -LiteralPath $ConfigFile -Raw | ConvertFrom-Json
+
+    function Get-CfgProp { param($Obj, $Name) if ($Obj.PSObject.Properties[$Name]) { $Obj.$Name } else { $null } }
+
+    $cfgSolutionName    = Get-CfgProp $cfg 'SolutionName'
+    $cfgPublisherName   = Get-CfgProp $cfg 'PublisherName'
+    $cfgPublisherPrefix = Get-CfgProp $cfg 'PublisherPrefix'
+    $cfgVersion         = Get-CfgProp $cfg 'Version'
+    $cfgAppName         = Get-CfgProp $cfg 'AppName'
+    $cfgNamespace       = Get-CfgProp $cfg 'Namespace'
+
+    if (-not $SolutionName    -and $cfgSolutionName)    { $SolutionName    = $cfgSolutionName }
+    if (-not $PublisherName   -and $cfgPublisherName)   { $PublisherName   = $cfgPublisherName }
+    if (-not $PublisherPrefix -and $cfgPublisherPrefix) { $PublisherPrefix = $cfgPublisherPrefix }
+    if (-not $Version         -and $cfgVersion)         { $Version         = $cfgVersion }
+    if (-not $AppName         -and $cfgAppName)         { $AppName         = $cfgAppName }
+    if (-not $Namespace       -and $cfgNamespace)       { $Namespace       = $cfgNamespace }
+    # Auto-derive AppName / Namespace from SolutionName when absent from JSON.
+    if (-not $AppName   -and $cfgSolutionName) { $AppName   = $cfgSolutionName }
+    if (-not $Namespace -and $cfgSolutionName) { $Namespace = ($cfgSolutionName -replace '[^a-zA-Z0-9]','') }
+
+    # Build Tables string and TableColumns hashtable from the rich JSON schema.
+    # We store structured column info in script-scope so later steps can use it.
+    if ($cfg.Tables -and $cfg.Tables.Count -gt 0 -and -not $Tables) {
+        $Tables = ($cfg.Tables | ForEach-Object { $_.SchemaName }) -join ','
+        # Pre-populate $script:JsonTableColumns with Display names (for template rendering)
+        # and $script:JsonTableColumnDefs with full defs (Schema/Type/Required) for future use.
+        $script:JsonTableColumns    = @{}
+        $script:JsonTableColumnDefs = @{}
+        foreach ($tbl in $cfg.Tables) {
+            $key = $tbl.SchemaName.ToLower()
+            $script:JsonTableColumns[$key]    = @($tbl.Columns | ForEach-Object { $_.Display })
+            $script:JsonTableColumnDefs[$key] = $tbl.Columns
+        }
+    }
+}
 
 # ============================================================================
 #  CONFIGURATION
@@ -192,6 +237,14 @@ if ($ColumnsCsv) {
 }
 
 Write-Section 'Columns (per Table)'
+# Merge JSON-sourced column display names (if any) into $TableColumns before prompting.
+if ($script:JsonTableColumns) {
+    foreach ($key in $script:JsonTableColumns.Keys) {
+        if (-not $TableColumns.ContainsKey($key)) {
+            $TableColumns[$key] = $script:JsonTableColumns[$key]
+        }
+    }
+}
 foreach ($t in $TableNames) {
     if ($TableColumns.ContainsKey($t)) {
         Write-Host "    > [$t] columns         : $($TableColumns[$t] -join ', ')" -ForegroundColor DarkGray

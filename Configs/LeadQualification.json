@@ -1,0 +1,29 @@
+{
+  "SolutionName": "LeadQualification",
+  "PublisherName": "NewPublisher",
+  "PublisherPrefix": "new",
+  "Version": "1.0.0.0",
+  "Tables": [
+    {
+      "DisplayName": "Lead Validation",
+      "SchemaName": "new_leadvalidation",
+      "Columns": [
+        {"Display": "Lead",               "Schema": "new_leadid",           "Type": "lookup",   "Required": true},
+        {"Display": "Validation Status",  "Schema": "new_validationstatus", "Type": "choice",   "Required": false},
+        {"Display": "Validation Message", "Schema": "new_validationmessage","Type": "text",     "Required": false},
+        {"Display": "Validated On",       "Schema": "new_validatedon",      "Type": "datetime", "Required": false},
+        {"Display": "Validated By",       "Schema": "new_validatedby",      "Type": "text",     "Required": false},
+        {"Display": "Correlation ID",     "Schema": "new_correlationid",    "Type": "text",     "Required": false}
+      ]
+    },
+    {
+      "DisplayName": "Student",
+      "SchemaName": "new_student",
+      "Columns": [
+        {"Display": "Full Name", "Schema": "new_fullname", "Type": "text", "Required": true},
+        {"Display": "Email",     "Schema": "new_email",    "Type": "text", "Required": true},
+        {"Display": "Phone",     "Schema": "new_phone",    "Type": "text", "Required": false}
+      ]
+    }
+  ]
+}
