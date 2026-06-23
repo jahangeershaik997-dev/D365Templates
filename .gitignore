@@ -1,0 +1,12 @@
+# Generated solution ZIPs - do not commit build output
+Output/
+
+# Temp workspace used by scripts
+Temp/
+
+# Windows artifacts
+Thumbs.db
+Desktop.ini
+
+# PowerShell history
+*.pshistory
